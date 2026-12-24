@@ -1,0 +1,1 @@
+export const REASONS: Record<string, string> = { human_requested: 'Asked for a person', unanswered: 'Question not in knowledge base', complaint: 'Complaint', booking_failure: 'Booking problem', medical_advice: 'Medical question', emergency: 'Possible emergency', data_request: 'Data request' }

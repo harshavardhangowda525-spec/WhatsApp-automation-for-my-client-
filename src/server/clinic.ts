@@ -9,7 +9,10 @@ export interface ClinicContext {
 }
 
 const TTL_MS = 30_000
-const cache = new Map<string, { at: number; value: Promise<ClinicContext> }>()
+// On globalThis because Next.js bundles pages, actions and routes separately; a plain module
+// variable would leave each with its own copy and edits would not clear the others.
+const shared = globalThis as { __clinicCache?: Map<string, { at: number; value: Promise<ClinicContext> }> }
+const cache = (shared.__clinicCache ??= new Map())
 
 /** Public clinic knowledge (no patient data), cached briefly so edits go live without a deploy. */
 export function getClinicContext(clinicId: string): Promise<ClinicContext> {

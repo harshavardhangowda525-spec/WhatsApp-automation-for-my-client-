@@ -37,6 +37,7 @@ async function run(job: Job): Promise<Record<string, unknown>> {
   if (job.kind === 'reminder' && (a.status !== 'confirmed' || new Date(a.starts_at).getTime() < Date.now())) return skip('Appointment is no longer upcoming')
   if (patient.opted_out_at) return skip('Patient opted out')
   if (job.kind === 'reminder' && !patient.reminders_enabled) return skip('Reminders are off for this patient')
+  if (!patient.reminders_enabled && !patient.consented_at) return skip('Patient has not agreed to WhatsApp messages')
   const off = job.kind === 'confirmation' ? !ctx.ai.notify_confirmation : job.kind.endsWith('rescheduled') ? !ctx.ai.notify_reschedule : job.kind.endsWith('cancelled') ? !ctx.ai.notify_cancellation : false
   if (off) return skip('This notification is switched off')
 

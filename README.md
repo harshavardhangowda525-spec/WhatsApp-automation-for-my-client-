@@ -1,2 +1,59 @@
-# WhatsApp-automation-for-my-client-
-a whatsapp compatible bot  
+# Autonomous WhatsApp AI clinic receptionist
+
+By Infinity Web & Apps. Answers patients on WhatsApp in English, Kannada and Hindi, books, moves and cancels appointments in a real database, sends reminders, and hands over to staff when a person is needed. Includes the staff dashboard and a simulator that runs the same engine without WhatsApp.
+
+It ships with **Infinity Demo Clinic**, a fictional clinic with synthetic patients.
+
+| Guide | For |
+|---|---|
+| [docs/meta-setup.md](docs/meta-setup.md) | Connecting Meta's test number and running the live demonstration |
+| [docs/deployment.md](docs/deployment.md) | Supabase, Vercel or Render, scheduled jobs, going live |
+| [docs/architecture.md](docs/architecture.md) | How it works, data model, security and privacy |
+| [docs/testing.md](docs/testing.md) | Test commands, results and the 17 acceptance scenarios |
+
+## Run it locally
+
+You need Node 20.9 or newer and Docker.
+
+```bash
+npm install
+```
+
+```bash
+npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,mailpit,postgres-meta,supavisor
+```
+
+This creates the tables and the demo clinic. Then copy `.env.example` to `.env.local` and fill in the required block; the Supabase values come from:
+
+```bash
+npx supabase status -o env
+```
+
+Create your sign-in. The password is printed once.
+
+```bash
+npm run create-admin -- you@example.com owner
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000, sign in and choose **Simulator**. In a second terminal, run the worker so reminders and retries go out:
+
+```bash
+npm run worker
+```
+
+No AI key is needed to try it: the built-in engine handles bookings and common questions. Add `GEMINI_API_KEY` for natural conversation.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `npm run dev`, `npm run build`, `npm start` | Develop, build, serve |
+| `npm run worker` | Process queues every 5 seconds |
+| `npm test` | All tests (integration tests need local Supabase running) |
+| `npm run typecheck` | TypeScript check |
+| `npm run db:reset` | Recreate the **local** database with demo data. Deletes local data and sign-ins |
+| `npm run create-admin -- email role [clinic-slug]` | Add a staff member: `owner`, `admin` or `receptionist` |

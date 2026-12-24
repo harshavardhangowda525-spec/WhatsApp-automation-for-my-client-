@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+
+@theme {
+  --font-sans: 'Geist Variable', 'Noto Sans Kannada', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #14211f;
+  --color-soft: #55635f;
+  --color-line: #e3e9e7;
+  --color-wash: #f5f8f7;
+  --color-teal-50: #eef8f6;
+  --color-teal-100: #d5efea;
+  --color-teal-600: #0d9488;
+  --color-teal-700: #0f766e;
+  --color-teal-800: #115e59;
+  --ease-out-soft: cubic-bezier(.2,.8,.2,1);
+}
+@layer base {
+  html { color: var(--color-ink); background: #fff; -webkit-font-smoothing: antialiased; }
+  body { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; }
+  button, a, [role=button] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -.012em; }
+  dialog { margin: auto; }
+  dialog::backdrop { background: rgb(20 33 31 / .32); }
+  dialog[open] { animation: rise .22s var(--ease-out-soft); }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pulse-soft { 50% { opacity: .5; } }
+.skeleton { background: #ebf0ee; border-radius: 6px; animation: pulse-soft 1.4s ease-in-out infinite; }
+.enter { animation: rise .28s var(--ease-out-soft); }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+@utility input { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-[14px] text-ink placeholder:text-[#7b8885] transition-colors hover:border-[#c9d4d1] focus:border-teal-600 focus:outline-none focus:ring-3 focus:ring-teal-100 disabled:bg-wash disabled:text-soft; }

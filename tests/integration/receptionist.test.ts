@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { db, must } from '@/server/db'
 import { sendDueNotifications } from '@/server/jobs/notifications'
-import { destroyClinic, makeClinic, makePatient, nextWorkday, type TestClinic } from './helpers'
+import { zonedToUtc } from '@/lib/time'
+import { destroyClinic, makeClinic, makePatient, nextWorkday, TZ, type TestClinic } from './helpers'
 
 let clinic: TestClinic
 beforeAll(async () => { clinic = await makeClinic() })
@@ -217,5 +218,15 @@ describe('reminders', () => {
     await db().from('notification_jobs').update({ scheduled_for: new Date(Date.now() - 1000).toISOString() }).eq('appointment_id', a.id).eq('offset_minutes', 120)
     await sendDueNotifications()
     expect(must(await db().from('notification_jobs').select('status').eq('appointment_id', a.id).eq('offset_minutes', 120).single())).toEqual({ status: 'skipped' })
+  })
+  it('does not message a patient whom staff booked without their agreement', async () => {
+    const wa = `sim-${randomUUID()}`
+    const patient = must(await db().from('patients').insert({ clinic_id: clinic.id, wa_id: wa, name: 'No Consent', reminders_enabled: false }).select('id').single()) as { id: string }
+    const at = zonedToUtc(nextWorkday(14), '11:00', TZ).toISOString()
+    const r = must(await db().rpc('create_appointment', { p_clinic: clinic.id, p_patient: patient.id, p_doctor: clinic.doctorId, p_service: clinic.serviceId, p_starts_at: at, p_patient_name: 'No Consent', p_source: 'dashboard', p_staff: randomUUID(), p_notify: false })) as any
+    must(await db().rpc('cancel_appointment', { p_clinic: clinic.id, p_appointment: r.appointment?.id ?? r.id, p_staff: randomUUID(), p_notify: true }))
+    await sendDueNotifications()
+    const jobs = must(await db().from('notification_jobs').select('status,last_error').eq('appointment_id', r.appointment?.id ?? r.id).eq('kind', 'clinic_cancelled')) as any[]
+    expect(jobs).toEqual([{ status: 'skipped', last_error: 'Patient has not agreed to WhatsApp messages' }])
   })
 })

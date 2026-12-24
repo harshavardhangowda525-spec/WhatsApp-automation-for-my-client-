@@ -20,7 +20,7 @@ async function call(cfg: Pick<WhatsAppConfig, 'accessToken'>, path: string, init
       headers: { Authorization: `Bearer ${cfg.accessToken}`, 'Content-Type': 'application/json' },
     })
   } catch (e) {
-    throw new WhatsAppError(`Network error contacting WhatsApp: ${(e as Error).name}`, 'network', true)
+    throw new WhatsAppError('Could not reach the WhatsApp API. Check the network and try again.', 'network', true)
   }
   const body: any = await res.json().catch(() => ({}))
   if (res.ok) return body
