@@ -12,7 +12,7 @@ flowchart LR
   E --> O[Outbound messages] --> M
   F --> N[(notification_jobs)] --> O
   D[Staff dashboard] --> F
-  F -- realtime --> D
+  F -- change check every 4 s --> D
 ```
 
 ## Message handling
@@ -31,13 +31,14 @@ flowchart LR
 
 ## Data
 
-`clinics`, `clinic_users`, `clinic_hours`, `doctors`, `services`, `doctor_services`, `doctor_schedules`, `blocked_slots`, `knowledge_base`, `ai_settings`, `patients`, `conversations`, `messages`, `appointments`, `pending_actions`, `escalation_requests`, `notification_jobs`, `message_templates`, `webhook_events`, `integration_settings`, `rate_limits`, `audit_logs`. All are in `supabase/migrations`.
+`clinics`, `clinic_users`, `clinic_hours`, `doctors`, `services`, `doctor_services`, `doctor_schedules`, `blocked_slots`, `knowledge_base`, `ai_settings`, `patients`, `conversations`, `messages`, `appointments`, `pending_actions`, `escalation_requests`, `notification_jobs`, `message_templates`, `webhook_events`, `integration_settings`, `rate_limits`, `audit_logs`. All are in `db/migrations`. Staff accounts and sessions are in the `private` schema, which staff connections cannot read.
 
 Every clinic-owned row carries `clinic_id`, and foreign keys include it, so rows of two clinics cannot be linked.
 
 ## Security
 
-- **Isolation:** row level security on every table. Staff read only their clinic; owners and admins edit configuration. Appointments and messages are written only by the server. Credentials, queues and pending actions cannot be read from a browser, even by an owner.
+- **Isolation:** row level security on every table. Staff read only their clinic; owners and admins edit configuration. Appointments and messages are written only by the server. Credentials, queues and pending actions cannot be read by a staff connection, even an owner's.
+- **Sign-in:** passwords hashed with scrypt, attempts limited per account and per address. The browser holds a random token in an HttpOnly cookie for 7 days; the database keeps only its hash.
 - **Credentials:** AES-256-GCM encrypted with a key held outside the database, never sent back to the browser.
 - **Entry points:** signature check on webhooks, bearer secret on the scheduler, authentication and input validation on every action, rate limits per patient, strict content security policy.
 - **Audit:** configuration changes are logged by database triggers; appointment and access changes by the server functions.

@@ -1,6 +1,6 @@
 # Testing
 
-Start local Supabase as described in the README, then:
+Start the local database as described in the README, then:
 
 ```bash
 npm test
@@ -13,7 +13,8 @@ Run `npm run test:unit` alone if you have no database. Do not run the worker, or
 | Check | Result |
 |---|---|
 | Unit tests | 88 of 88 passed |
-| Integration tests, on a real local Postgres | 47 of 47 passed |
+| Integration tests, on a real local Postgres | 55 of 55 passed |
+| Same access and booking tests against the hosted Neon database | 16 access tests and 4 booking tests passed |
 | Type check, production build | Passed |
 | `npm audit`, production packages | 0 vulnerabilities |
 | Browser run of the production build | Every page opened on desktop and phone sizes without console errors; booking, conflict, takeover, calendar and settings changes worked |
@@ -25,7 +26,7 @@ Run `npm run test:unit` alone if you have no database. Do not run the worker, or
 |---|---|
 | Asks for consultation fees; opening hours | receptionist: answers fees, hours, location and FAQs |
 | Requests an appointment tomorrow, selects a slot, confirms | receptionist: books end to end |
-| Appointment appears in the dashboard | Checked in the browser; live updates confirmed over the realtime connection |
+| Appointment appears in the dashboard | Checked in the browser; live updates confirmed |
 | Two patients attempt the same slot | receptionist: one wins, the other gets alternatives; 20 simultaneous transactions produce one booking; the database refuses an overlap |
 | Reschedules; cancels | receptionist: reschedules atomically; cancels after showing the policy |
 | Communicates in Kannada | receptionist: books in Kannada |
@@ -43,5 +44,5 @@ No credentials were available, so these ran only against stand-ins or not at all
 - Real messages through Meta's WhatsApp API, and template approval
 - Real Gemini or OpenAI replies: their quality, and their speed against the 1 to 3 second target
 - Copying to a real Google Calendar
-- A hosted Supabase project, and deployments to Vercel or Render
+- Deployments to Vercel or Render, and the Neon schedule
 - Kannada and Hindi wording has not been reviewed by a native speaker

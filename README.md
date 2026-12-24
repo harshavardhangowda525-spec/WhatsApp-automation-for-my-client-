@@ -7,7 +7,8 @@ It ships with **Infinity Demo Clinic**, a fictional clinic with synthetic patien
 | Guide | For |
 |---|---|
 | [docs/meta-setup.md](docs/meta-setup.md) | Connecting Meta's test number and running the live demonstration |
-| [docs/deployment.md](docs/deployment.md) | Supabase, Vercel or Render, scheduled jobs, going live |
+| [docs/get-whatsapp-key-prompt.md](docs/get-whatsapp-key-prompt.md) | A prompt that has an AI assistant walk you to the WhatsApp keys |
+| [docs/deployment.md](docs/deployment.md) | Neon, Vercel or Render, scheduled jobs, going live |
 | [docs/architecture.md](docs/architecture.md) | How it works, data model, security and privacy |
 | [docs/testing.md](docs/testing.md) | Test commands, results and the 17 acceptance scenarios |
 
@@ -19,14 +20,14 @@ You need Node 20.9 or newer and Docker.
 npm install
 ```
 
+Copy `.env.example` to `.env.local`, use the local `DATABASE_URL` shown there and fill in the rest of the required block. Then start Postgres and create the tables and the demo clinic:
+
 ```bash
-npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,storage-api,mailpit,postgres-meta,supavisor
+npm run db:start
 ```
 
-This creates the tables and the demo clinic. Then copy `.env.example` to `.env.local` and fill in the required block; the Supabase values come from:
-
 ```bash
-npx supabase status -o env
+npm run db:migrate -- --seed
 ```
 
 Create your sign-in. The password is printed once.
@@ -53,7 +54,8 @@ No AI key is needed to try it: the built-in engine handles bookings and common q
 |---|---|
 | `npm run dev`, `npm run build`, `npm start` | Develop, build, serve |
 | `npm run worker` | Process queues every 5 seconds |
-| `npm test` | All tests (integration tests need local Supabase running) |
+| `npm test` | All tests (integration tests need the local database running) |
 | `npm run typecheck` | TypeScript check |
-| `npm run db:reset` | Recreate the **local** database with demo data. Deletes local data and sign-ins |
+| `npm run db:start` | Start the local database in Docker |
+| `npm run db:migrate` | Apply new database migrations; add `-- --seed` for the demo clinic |
 | `npm run create-admin -- email role [clinic-slug]` | Add a staff member: `owner`, `admin` or `receptionist` |

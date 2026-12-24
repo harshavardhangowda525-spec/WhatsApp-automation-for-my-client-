@@ -8,8 +8,7 @@ envVarGroups:
       - { key: DEFAULT_CLINIC_SLUG, value: infinity-demo-clinic }
       - { key: CRON_SECRET, generateValue: true }
       # Add these to the group in the Render dashboard; Blueprints cannot prompt for group secrets:
-      # NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
-      # APP_BASE_URL, CREDENTIALS_ENCRYPTION_KEY, GEMINI_API_KEY, and optionally the WHATSAPP_ values.
+      # DATABASE_URL, APP_BASE_URL, CREDENTIALS_ENCRYPTION_KEY, GEMINI_API_KEY, and optionally the WHATSAPP_ values.
 services:
   - type: web
     name: clinic-receptionist

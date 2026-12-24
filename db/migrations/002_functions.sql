@@ -378,6 +378,7 @@ begin
   get diagnostics w = row_count;
   delete from public.rate_limits where window_start < now() - interval '2 days';
   delete from public.pending_actions where created_at < now() - interval '30 days';
+  delete from private.sessions where expires_at < now();
   update public.conversations v set last_message_preview = '', state = '{}' from public.clinics c
    where v.clinic_id = c.id and v.last_message_at < now() - make_interval(days => c.retention_days) and v.last_message_preview <> '';
   return jsonb_build_object('messages', m, 'webhook_events', w);

@@ -36,7 +36,7 @@ async function load(id: string): Promise<ClinicContext> {
     d.from('doctor_services').select('*').eq('clinic_id', id),
     d.from('doctor_schedules').select('*').eq('clinic_id', id).order('weekday').order('start_time'),
     d.from('knowledge_base').select('*').eq('clinic_id', id).eq('active', true).order('created_at'),
-    d.from('blocked_slots').select('starts_at,ends_at,reason').eq('clinic_id', id).is('doctor_id', null).gt('ends_at', new Date().toISOString()).order('starts_at').limit(10),
+    d.from('blocked_slots').select('starts_at,ends_at,reason').eq('clinic_id', id).isNull('doctor_id').gt('ends_at', new Date().toISOString()).order('starts_at').limit(10),
   ])
   return {
     clinic: must(clinic), ai: must(ai), hours: must(hours), doctors: must(doctors), services: must(services),

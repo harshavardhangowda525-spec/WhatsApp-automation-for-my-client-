@@ -4,12 +4,11 @@ import { must } from '@/server/db'
 
 const UUID = /^[0-9a-f-]{36}$/
 export default async function InboxPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const m = await requirePage(); const { q = '', f = '', c } = await searchParams; const sb = m.supabase
+  const m = await requirePage(); const { q = '', f = '', c } = await searchParams; const sb = m.db
   const cols = '*,patients!inner(id,wa_id,name,profile_name,reminders_enabled,opted_out_at,is_synthetic)'
   let list = sb.from('conversations').select(cols).eq('clinic_id', m.clinicId).order('last_message_at', { ascending: false }).limit(100)
-  // Strip characters with meaning in PostgREST filters before building the search.
-  const term = q.replace(/[^\p{L}\p{M}\p{N} ]/gu, '').trim().slice(0, 60)
-  if (term) list = list.or(`name.ilike.*${term}*,profile_name.ilike.*${term}*,wa_id.ilike.*${term.replace(/ /g, '')}*`, { referencedTable: 'patients' })
+  const term = q.trim().slice(0, 60)
+  if (term) list = list.search('patients', ['name', 'profile_name', 'wa_id'], /^[+\d][\d\s-]*$/.test(term) ? term.replace(/\D/g, '') : term)
   if (f === 'attention') list = list.eq('status', 'needs_human')
   if (f === 'unread') list = list.gt('unread_count', 0)
   if (f === 'paused') list = list.eq('ai_paused', true)

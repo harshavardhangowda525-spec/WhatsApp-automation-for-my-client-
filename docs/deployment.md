@@ -1,58 +1,52 @@
 # Deployment
 
-Nothing here has been deployed yet. Start with the demo clinic; connect a real clinic only after the checklist at the end.
+The Neon database exists and holds the demo clinic. The app itself is not hosted yet. Start with the demo clinic; connect a real clinic only after the checklist at the end.
 
-## 1. Supabase
+## 1. Neon
 
-Create a project in **Mumbai (ap-south-1)** to keep patient data in India, then apply the schema and demo data:
+The project is `whatsapp-clinic-receptionist`, Postgres 17, in **Singapore**, the Neon region closest to India. Patient data is therefore stored outside India; tell the clinic.
 
-```bash
-npx supabase link --project-ref YOUR_PROJECT_REF
-```
+To apply later migrations, put the project's connection string in `DATABASE_URL` and run:
 
 ```bash
-npx supabase db push --include-seed
+npm run db:migrate
 ```
 
-Leave out `--include-seed` for a production clinic. In Authentication settings, turn off new user sign-ups: staff accounts are made with `create-admin`. Then point `.env.local` at the hosted project and run:
+Add `-- --seed` only when you want the demo clinic. Then create your sign-in:
 
 ```bash
 npm run create-admin -- you@example.com owner
 ```
 
+**Free plan limit.** Neon's free plan includes 100 compute hours (CU-hours) a month per project. At the smallest size that is about 400 hours awake, and a month has about 730. The database sleeps after 5 idle minutes, so how often it is woken matters:
+
+- Calling the scheduler every minute, running the worker, or leaving a dashboard open all day keeps it awake, and the allowance would run out before the month ends. **Neon then stops the database, and the assistant with it, until the next month.**
+- Every 15 minutes fits the free plan for a demonstration. Reminders may then be up to 15 minutes late.
+- For a real clinic, use a paid plan.
+
 ## 2. Environment variables
 
-Set everything in the *Required* block of `.env.example` in your host's settings, plus an AI key. The two `NEXT_PUBLIC_` values are built into the page, so redeploy after changing them. Set `APP_BASE_URL` to the final address.
+Set everything in the *Required* block of `.env.example` in your host's settings, plus an AI key. Set `APP_BASE_URL` to the final address.
 
 ## 3. The app
 
-**Vercel.** Import the repository. `vercel.json` runs the functions in Mumbai. No build settings are needed.
+**Vercel.** Import the repository. `vercel.json` runs the functions in Singapore, next to the database. No build settings are needed.
 
-**Render.** Create a Blueprint from `render.yaml`. It makes the web app and the worker; add the secrets it lists to the environment group. The worker replaces step 4.
+**Render.** Create a Blueprint from `render.yaml`. It makes the web app and the worker; add the secrets it lists to the environment group. The worker replaces step 4. It runs every 5 seconds, which needs a paid Neon plan; `WORKER_INTERVAL_SECONDS` changes that.
 
 ## 4. Scheduled jobs (Vercel)
 
-Replies are sent straight after each message. Reminders, retries and clean-up need `/api/cron/tick` called every minute. Vercel's free plan runs cron only once a day, so let Supabase call it. In the SQL editor:
+Replies are sent straight after each message. Reminders, retries and clean-up need `/api/cron/tick` to be called regularly. Neon can do this itself, even while the database sleeps: `neon/tick.mjs` is a Neon Function for a schedule trigger. With the Neon CLI, linked to the project:
 
-```sql
-create extension if not exists pg_cron;
-create extension if not exists pg_net;
-select vault.create_secret('YOUR_CRON_SECRET', 'cron_secret');
-select cron.schedule('receptionist-tick', '* * * * *', $$
-  select net.http_post(
-    url := 'https://YOUR_APP/api/cron/tick',
-    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
-    timeout_milliseconds := 55000)
-$$);
+```bash
+neon functions deploy tick --src neon/tick.mjs --env APP_BASE_URL=https://YOUR_APP --env CRON_SECRET=YOUR_CRON_SECRET
 ```
 
-Check that it works:
-
-```sql
-select status_code, created from net._http_response order by created desc limit 5;
+```bash
+neon triggers create --function-slug tick --name receptionist-tick --cron '*/15 * * * *'
 ```
 
-On Vercel Pro you may use its own cron instead; Vercel sends `CRON_SECRET` as the bearer token automatically.
+Use `* * * * *` on a paid plan. The function's log in the Neon console shows `tick: 200` after each run. On Vercel Pro you may use its own cron instead; Vercel sends `CRON_SECRET` as the bearer token automatically.
 
 ## 5. WhatsApp
 
@@ -71,6 +65,6 @@ Create a Google Cloud service account, enable the Calendar API, share the calend
 - [ ] AI provider account on paid terms that do not train on submitted data
 - [ ] Privacy notice, retention period and a contact for data requests agreed with the clinic, with legal advice on the Digital Personal Data Protection Act
 - [ ] Permanent system user token; unique `CRON_SECRET` and `CREDENTIALS_ENCRYPTION_KEY`; keys backed up somewhere safe
-- [ ] Supabase on a plan with backups, and a restore tried once
+- [ ] Neon on a paid plan, with a restore window that suits the clinic and a restore tried once
 - [ ] Someone watches the Inbox during opening hours, because urgent chats pause the assistant
 - [ ] Allowlist turned off last

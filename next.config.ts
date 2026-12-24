@@ -1,12 +1,11 @@
 import type { NextConfig } from 'next'
 
-const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
 const dev = process.env.NODE_ENV !== 'production'
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
-  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, 'ws')}`,
+  "connect-src 'self'",
   "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
 ].join('; ')
 

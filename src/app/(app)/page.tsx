@@ -12,8 +12,8 @@ export default async function Overview() {
   const m = await requirePage(); const tz = m.timezone; const today = localDate(new Date(), tz)
   const [stats, todays, attention] = await Promise.all([
     db().rpc('dashboard_stats', { p_clinic: m.clinicId }),
-    m.supabase.from('appointments').select('id,starts_at,patient_name,status,doctors(name),services(name)').eq('clinic_id', m.clinicId).neq('status', 'cancelled').gte('starts_at', zonedToUtc(today, '00:00', tz).toISOString()).lt('starts_at', zonedToUtc(addDays(today, 1), '00:00', tz).toISOString()).order('starts_at'),
-    m.supabase.from('escalation_requests').select('id,reason,priority,created_at,conversation_id,conversations(patients(name,profile_name,wa_id))').eq('clinic_id', m.clinicId).eq('status', 'open').order('created_at', { ascending: false }).limit(20),
+    m.db.from('appointments').select('id,starts_at,patient_name,status,doctors(name),services(name)').eq('clinic_id', m.clinicId).neq('status', 'cancelled').gte('starts_at', zonedToUtc(today, '00:00', tz).toISOString()).lt('starts_at', zonedToUtc(addDays(today, 1), '00:00', tz).toISOString()).order('starts_at'),
+    m.db.from('escalation_requests').select('id,reason,priority,created_at,conversation_id,conversations(patients(name,profile_name,wa_id))').eq('clinic_id', m.clinicId).eq('status', 'open').order('created_at', { ascending: false }).limit(20),
   ])
   const s = must(stats) as any
   const order = { urgent: 0, high: 1, normal: 2 } as Record<string, number>

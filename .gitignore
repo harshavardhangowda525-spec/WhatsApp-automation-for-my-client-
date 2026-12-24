@@ -7,6 +7,4 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .vercel
-supabase/.temp
-supabase/.branches
 coverage/

@@ -11,7 +11,7 @@ export async function integrationStatus(clinicId: string) {
     getWhatsAppConfig(clinicId),
     db().from('integration_settings').select('provider,webhook_verified_at,last_checked_at,last_ok,last_error').eq('clinic_id', clinicId),
     db().from('message_templates').select('kind,language,status,synced_at').eq('clinic_id', clinicId),
-    db().from('webhook_events').select('received_at').eq('clinic_id', clinicId).eq('kind', 'message').not('event_key', 'like', 'sim.%').order('received_at', { ascending: false }).limit(1),
+    db().from('webhook_events').select('received_at').eq('clinic_id', clinicId).eq('kind', 'message').notLike('event_key', 'sim.%').order('received_at', { ascending: false }).limit(1),
     db().from('appointments').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('source', 'whatsapp_ai'),
   ])
   const all = must(rows) as any[]; const wa = all.find((r) => r.provider === 'whatsapp') ?? {}; const g = all.find((r) => r.provider === 'google_calendar') ?? {}

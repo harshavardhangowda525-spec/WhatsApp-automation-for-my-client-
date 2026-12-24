@@ -2,8 +2,24 @@
 -- Every tenant-owned table carries clinic_id, and cross-table references use composite
 -- foreign keys (clinic_id, id) so a row can never point at another clinic's data.
 
+create schema if not exists extensions;
 create extension if not exists btree_gist with schema extensions;
 create schema if not exists private;
+
+-- ───────────────────────── Staff sign-in ─────────────────────────
+create table private.users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique check (email = lower(email)),
+  password_hash text not null,                     -- scrypt, salted
+  created_at timestamptz not null default now()
+);
+create table private.sessions (
+  token_hash text primary key,                     -- SHA-256; the token itself is only in the cookie
+  user_id uuid not null references private.users(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index sessions_user_idx on private.sessions(user_id);
 
 -- ───────────────────────── Tenancy ─────────────────────────
 create table public.clinics (
@@ -56,7 +72,7 @@ create table public.ai_settings (
 
 create table public.clinic_users (
   clinic_id uuid not null references public.clinics(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null references private.users(id) on delete cascade,
   role text not null check (role in ('owner','admin','receptionist')),
   display_name text not null default '',
   created_at timestamptz not null default now(),
@@ -141,7 +157,7 @@ create table public.blocked_slots (
   starts_at timestamptz not null,
   ends_at timestamptz not null,
   reason text not null default '',
-  created_by uuid references auth.users(id) on delete set null,
+  created_by uuid references private.users(id) on delete set null,
   created_at timestamptz not null default now(),
   check (ends_at > starts_at),
   foreign key (clinic_id, doctor_id) references public.doctors(clinic_id, id) on delete cascade
@@ -253,7 +269,7 @@ create table public.messages (
   next_attempt_at timestamptz,
   error_code text,
   error_detail text,
-  sent_by uuid references auth.users(id) on delete set null,
+  sent_by uuid references private.users(id) on delete set null,
   engine text,                                     -- gemini / openai / builtin / flow
   latency_ms int,
   created_at timestamptz not null default clock_timestamp(),
@@ -292,7 +308,7 @@ create table public.escalation_requests (
   priority text not null default 'normal' check (priority in ('normal','high','urgent')),
   summary text not null default '',
   status text not null default 'open' check (status in ('open','resolved')),
-  resolved_by uuid references auth.users(id) on delete set null,
+  resolved_by uuid references private.users(id) on delete set null,
   resolved_at timestamptz,
   created_at timestamptz not null default now(),
   foreign key (clinic_id, conversation_id) references public.conversations(clinic_id, id) on delete cascade

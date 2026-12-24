@@ -7,7 +7,7 @@ const TABLES: Record<string, string> = { clinics: 'Clinic details', ai_settings:
 const label = (a: string) => { const [e, v] = a.split('.'); const verb = { insert: 'added', update: 'changed', delete: 'removed' }[v]; return verb && TABLES[e] ? `${TABLES[e]} ${verb}` : a.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase()) }
 export default async function Activity() {
   const m = await requirePage(true)
-  const [logs, users] = await Promise.all([m.supabase.from('audit_logs').select('*').eq('clinic_id', m.clinicId).order('created_at', { ascending: false }).limit(200), m.supabase.from('clinic_users').select('user_id,display_name').eq('clinic_id', m.clinicId)])
+  const [logs, users] = await Promise.all([m.db.from('audit_logs').select('*').eq('clinic_id', m.clinicId).order('created_at', { ascending: false }).limit(200), m.db.from('clinic_users').select('user_id,display_name').eq('clinic_id', m.clinicId)])
   const who = new Map((must(users) as any[]).map((u) => [u.user_id, u.display_name])); const at = (d: string) => `${fmtDateShort(d, m.timezone)}, ${fmtTime(d, m.timezone)}`
   const note = (d: any) => (d.fields ? `Fields: ${d.fields.join(', ').replace(/_/g, ' ')}` : d.from && d.to ? (/\dT/.test(d.from) ? `${at(d.from)} to ${at(d.to)}` : `${d.from} to ${d.to}`) : d.starts_at ? at(d.starts_at) : '')
   const rows = must(logs) as any[]

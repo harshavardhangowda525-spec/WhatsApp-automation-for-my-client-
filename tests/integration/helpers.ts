@@ -7,7 +7,7 @@ import { drainEvents } from '@/server/engine/pipeline'
 import { enqueue } from '@/server/whatsapp/webhook'
 import { addDays, localDate, weekday } from '@/lib/time'
 
-if (!/127\.0\.0\.1|localhost/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')) throw new Error('Integration tests only run against a local Supabase')
+if (!['127.0.0.1', 'localhost'].includes(new URL(process.env.DATABASE_URL ?? 'postgres://none').hostname)) throw new Error('Integration tests only run against a local database')
 
 export const TZ = 'Asia/Kolkata'
 export const APP_SECRET = 'test-app-secret'

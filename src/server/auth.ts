@@ -1,32 +1,23 @@
 import 'server-only'
-import { createServerClient } from '@supabase/ssr'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
+import { SESSION_COOKIE } from '@/lib/session'
 import type { Role } from '@/lib/types'
+import { sessionUser } from './accounts'
+import { dbAs, must } from './db'
+import type { Db } from './query'
 
-/** Client that acts as the signed-in user, so Row Level Security applies. */
-export async function userClient(): Promise<SupabaseClient> {
-  const jar = await cookies()
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: {
-      getAll: () => jar.getAll(),
-      setAll: (list) => { try { list.forEach(({ name, value, options }) => jar.set(name, value, options)) } catch { /* read-only in server components; proxy.ts refreshes */ } },
-    },
-  })
-}
-
-export interface Member { userId: string; email: string; role: Role; clinicId: string; clinicName: string; isDemo: boolean; timezone: string; supabase: SupabaseClient }
+/** `db` acts as this person, so row level security applies. */
+export interface Member { userId: string; email: string; role: Role; clinicId: string; clinicName: string; isDemo: boolean; timezone: string; db: Db }
 
 export const currentMember = cache(async (): Promise<Member | null> => {
-  const supabase = await userClient()
-  const { data: { user } } = await supabase.auth.getUser() // verified with the auth server, not just decoded
+  const user = await sessionUser((await cookies()).get(SESSION_COOKIE)?.value)
   if (!user) return null
-  const { data } = await supabase.from('clinic_users').select('role,clinic_id,clinics(name,is_demo,timezone)').eq('user_id', user.id).order('created_at').limit(1).maybeSingle()
-  if (!data) return null
-  const c = data.clinics as unknown as { name: string; is_demo: boolean; timezone: string }
-  return { userId: user.id, email: user.email ?? '', role: data.role as Role, clinicId: data.clinic_id, clinicName: c.name, isDemo: c.is_demo, timezone: c.timezone, supabase }
+  const own = dbAs(user.id)
+  const row = must(await own.from('clinic_users').select('role,clinic_id,clinics(name,is_demo,timezone)').eq('user_id', user.id).order('created_at').limit(1).maybeSingle()) as { role: Role; clinic_id: string; clinics: { name: string; is_demo: boolean; timezone: string } } | null
+  if (!row) return null
+  return { userId: user.id, email: user.email, role: row.role, clinicId: row.clinic_id, clinicName: row.clinics.name, isDemo: row.clinics.is_demo, timezone: row.clinics.timezone, db: own }
 })
 
 export async function requirePage(admin = false): Promise<Member> {

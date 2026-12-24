@@ -8,7 +8,7 @@ import { sendOutbound } from '@/server/outbound'
 import { act, check, UserError } from './lib'
 
 async function own(m: Member, id: string): Promise<Conversation> {
-  const c = (await m.supabase.from('conversations').select('*').eq('id', id).eq('clinic_id', m.clinicId).maybeSingle()).data
+  const c = (await m.db.from('conversations').select('*').eq('id', id).eq('clinic_id', m.clinicId).maybeSingle()).data
   if (!c) throw new UserError('Conversation not found.')
   return c as Conversation
 }

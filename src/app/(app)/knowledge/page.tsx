@@ -6,7 +6,7 @@ import { must } from '@/server/db'
 
 const TABS = [['clinic', 'Clinic'], ['doctors', 'Doctors'], ['services', 'Services and fees'], ['faqs', 'FAQs'], ['policies', 'Policies and rules'], ['test', 'Preview and test']]
 export default async function Knowledge({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const m = await requirePage(); const t = (await searchParams).tab; const tab = TABS.some(([k]) => k === t) ? t! : 'clinic'; const admin = isAdmin(m); const sb = m.supabase
+  const m = await requirePage(); const t = (await searchParams).tab; const tab = TABS.some(([k]) => k === t) ? t! : 'clinic'; const admin = isAdmin(m); const sb = m.db
   const get = async (table: string, order: string) => must(await sb.from(table).select('*').eq('clinic_id', m.clinicId).order(order)) as any[]
   let body
   if (tab === 'clinic' || tab === 'policies') { const c = must(await sb.from('clinics').select('*').eq('id', m.clinicId).single()) as any; body = tab === 'clinic' ? <ClinicForm c={c} admin={admin} /> : <PolicyForm c={c} admin={admin} /> }

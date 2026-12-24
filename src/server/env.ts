@@ -9,8 +9,7 @@ const req = (k: string) => {
 
 /** Read lazily so a missing optional integration never breaks unrelated features. */
 export const env = {
-  get supabaseUrl() { return req('NEXT_PUBLIC_SUPABASE_URL') },
-  get supabaseServiceKey() { return req('SUPABASE_SERVICE_ROLE_KEY') },
+  get databaseUrl() { return req('DATABASE_URL') },
   get appBaseUrl() { return (opt('APP_BASE_URL') ?? 'http://localhost:3000').replace(/\/$/, '') },
   get cronSecret() { return opt('CRON_SECRET') },
   get encryptionKey() { return opt('CREDENTIALS_ENCRYPTION_KEY') },

@@ -62,15 +62,15 @@ export async function blockTime(input: Record<string, unknown>) {
   return act({ schema: z.object({ doctor_id: z.union([z.uuid(), z.literal('')]), kind: z.enum(['holiday', 'leave', 'break', 'block']), from: day, to: day, all_day: z.boolean(), start: hm, end: hm, reason: z.string().max(200) }), input, run: async (m, v) => {
     const starts = zonedToUtc(v.from, v.all_day ? '00:00' : v.start, m.timezone); const ends = zonedToUtc(v.to, v.all_day ? '23:59' : v.end, m.timezone)
     if (ends <= starts) throw new UserError('The end must be after the start.')
-    check(await m.supabase.from('blocked_slots').insert({ clinic_id: m.clinicId, doctor_id: v.doctor_id || null, kind: v.kind, starts_at: starts.toISOString(), ends_at: ends.toISOString(), reason: v.reason, created_by: m.userId }).select('id'))
-    let q = m.supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('clinic_id', m.clinicId).eq('status', 'confirmed').lt('starts_at', ends.toISOString()).gt('ends_at', starts.toISOString())
+    check(await m.db.from('blocked_slots').insert({ clinic_id: m.clinicId, doctor_id: v.doctor_id || null, kind: v.kind, starts_at: starts.toISOString(), ends_at: ends.toISOString(), reason: v.reason, created_by: m.userId }).select('id'))
+    let q = m.db.from('appointments').select('id', { count: 'exact', head: true }).eq('clinic_id', m.clinicId).eq('status', 'confirmed').lt('starts_at', ends.toISOString()).gt('ends_at', starts.toISOString())
     if (v.doctor_id) q = q.eq('doctor_id', v.doctor_id)
     const { count } = await q
     return { message: count ? `Blocked. ${count} existing appointment${count > 1 ? 's' : ''} in this period still need${count > 1 ? '' : 's'} to be moved or cancelled.` : 'Time blocked' }
   } })
 }
 export async function unblockTime(id: string) {
-  return act({ schema: z.uuid(), input: id, run: async (m, v) => { check(await m.supabase.from('blocked_slots').delete().eq('id', v).eq('clinic_id', m.clinicId).select('id')); return { message: 'Block removed' } } })
+  return act({ schema: z.uuid(), input: id, run: async (m, v) => { check(await m.db.from('blocked_slots').delete().eq('id', v).eq('clinic_id', m.clinicId).select('id')); return { message: 'Block removed' } } })
 }
 
 const ranges = z.array(z.object({ weekday: z.number().int().min(0).max(6), start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) })).max(40)
@@ -81,13 +81,13 @@ export async function saveHours(input: { doctor_id: string | null; ranges: { wee
     // Insert the new set before removing the old one, so a failure never leaves the week empty.
     const table = v.doctor_id ? 'doctor_schedules' : 'clinic_hours'
     const [s, e] = v.doctor_id ? ['start_time', 'end_time'] : ['opens', 'closes']
-    let old = m.supabase.from(table).select(`id,weekday,${s},${e}`).eq('clinic_id', m.clinicId); if (v.doctor_id) old = old.eq('doctor_id', v.doctor_id)
+    let old = m.db.from(table).select(`id,weekday,${s},${e}`).eq('clinic_id', m.clinicId); if (v.doctor_id) old = old.eq('doctor_id', v.doctor_id)
     const before = check(await old) as unknown as Record<string, string | number>[]
     const key = (w: unknown, x: unknown) => `${w}-${String(x).slice(0, 5)}`
     const want = new Map(v.ranges.map((r) => [key(r.weekday, r.start), r]))
-    if (v.ranges.length) check(await m.supabase.from(table).upsert(v.ranges.map((r) => ({ clinic_id: m.clinicId, ...(v.doctor_id ? { doctor_id: v.doctor_id } : {}), weekday: r.weekday, [s]: r.start, [e]: r.end })), { onConflict: v.doctor_id ? `doctor_id,weekday,${s}` : `clinic_id,weekday,${s}` }).select('id'))
+    if (v.ranges.length) check(await m.db.from(table).upsert(v.ranges.map((r) => ({ clinic_id: m.clinicId, ...(v.doctor_id ? { doctor_id: v.doctor_id } : {}), weekday: r.weekday, [s]: r.start, [e]: r.end })), { onConflict: v.doctor_id ? `doctor_id,weekday,${s}` : `clinic_id,weekday,${s}` }).select('id'))
     const gone = before.filter((b) => !want.has(key(b.weekday, b[s]))).map((b) => b.id as string)
-    if (gone.length) check(await m.supabase.from(table).delete().in('id', gone).select('id'))
+    if (gone.length) check(await m.db.from(table).delete().in('id', gone).select('id'))
     return { message: 'Hours saved. New bookings use them immediately.' }
   } })
 }
