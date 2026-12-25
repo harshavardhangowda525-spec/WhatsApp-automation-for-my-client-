@@ -29,7 +29,7 @@ export const env = {
     get geminiModel() { return opt('GEMINI_MODEL') ?? 'gemini-3.5-flash' },
     get geminiBaseUrl() { return opt('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com/v1beta' },
     get openaiKey() { return opt('OPENAI_API_KEY') },
-    get openaiModel() { return opt('OPENAI_MODEL') },
+    get openaiModels() { return (opt('OPENAI_MODEL') ?? '').split(',').map((s) => s.trim()).filter(Boolean) },
     get openaiBaseUrl() { return opt('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1' },
   },
   google: {

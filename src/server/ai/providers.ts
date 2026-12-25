@@ -13,9 +13,9 @@ export interface ToolResult { call: ToolCall; result: unknown }
 export interface Session { next(results?: ToolResult[]): Promise<Step> }
 export interface Provider { name: 'gemini' | 'openai'; start(o: { system: string; messages: ChatMessage[]; tools: ToolSpec[]; signal: AbortSignal }): Session }
 
-export class ProviderError extends Error {}
+export class ProviderError extends Error { constructor(message: string, readonly status?: number) { super(message) } }
 
-async function post(url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal): Promise<any> {
+async function post(url: string, headers: Record<string, string>, body: unknown, signal: AbortSignal, retryLimit = true): Promise<any> {
   for (let attempt = 0; ; attempt++) {
     let res: Response
     try {
@@ -23,9 +23,9 @@ async function post(url: string, headers: Record<string, string>, body: unknown,
     } catch (e) { throw new ProviderError(`AI provider unreachable (${(e as Error).name})`) }
     if (res.ok) return res.json()
     // One quick retry for a transient fault; after that the built-in engine answers instead.
-    if (attempt === 0 && (res.status === 429 || res.status >= 500)) { await new Promise((r) => setTimeout(r, 400)); continue }
+    if (attempt === 0 && ((res.status === 429 && retryLimit) || res.status >= 500)) { await new Promise((r) => setTimeout(r, 400)); continue }
     const detail = (await res.text().catch(() => '')).slice(0, 200)
-    throw new ProviderError(`AI provider returned HTTP ${res.status}: ${detail}`)
+    throw new ProviderError(`AI provider returned HTTP ${res.status}: ${detail}`, res.status)
   }
 }
 
@@ -59,14 +59,20 @@ export const openai: Provider = {
   name: 'openai',
   start({ system, messages, tools, signal }) {
     const history: any[] = [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: m.text }))]
+    let at = 0
     return {
       async next(results) {
         for (const r of results ?? []) history.push({ role: 'tool', tool_call_id: r.call.id, content: JSON.stringify(r.result) })
-        const res = await post(`${env.ai.openaiBaseUrl}/chat/completions`, { Authorization: `Bearer ${env.ai.openaiKey}` }, {
-          model: env.ai.openaiModel, messages: history, tools: tools.map((t) => ({ type: 'function', function: t })), max_completion_tokens: 2048,
+        const ask = (model: string, last: boolean) => post(`${env.ai.openaiBaseUrl}/chat/completions`, { Authorization: `Bearer ${env.ai.openaiKey}` }, {
+          model, messages: history, tools: tools.map((t) => ({ type: 'function', function: t })), max_completion_tokens: 2048,
           // An OpenAI option; compatible services such as Groq may reject it.
           ...(new URL(env.ai.openaiBaseUrl).hostname === 'api.openai.com' ? { store: false } : {}),
-        }, signal)
+        }, signal, last)
+        // Rate limits are per model, so when one is used up the next in the list takes over.
+        const models = env.ai.openaiModels; let res: any
+        for (; ;) {
+          try { res = await ask(models[at], at === models.length - 1); break } catch (e) { if (!(e instanceof ProviderError && e.status === 429) || at === models.length - 1) throw e; at++ }
+        }
         const msg = res.choices?.[0]?.message
         if (!msg) throw new ProviderError('AI provider returned no content')
         // Only standard fields go back: some services reject their own extras, such as reasoning.
@@ -81,7 +87,7 @@ export const openai: Provider = {
 }
 
 export function availableProviders() {
-  return { gemini: Boolean(env.ai.geminiKey), openai: Boolean(env.ai.openaiKey && env.ai.openaiModel) }
+  return { gemini: Boolean(env.ai.geminiKey), openai: Boolean(env.ai.openaiKey && env.ai.openaiModels.length) }
 }
 /** Providers to try in order. An empty list means the built-in engine answers. */
 export function selectProviders(setting: AiSettings['provider']): Provider[] {

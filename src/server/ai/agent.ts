@@ -40,7 +40,7 @@ LANGUAGE: Reply in ${LANG[turn.lang]}. If the patient writes ${LANG[turn.lang]} 
 STYLE: One to four short sentences. Plain text; WhatsApp *bold* sparingly. Ask one question at a time and never ask for something already given.
 
 RULES
-1. State only what appears in CLINIC FACTS or tool results. Never invent or estimate fees, services, doctors, qualifications, timings or availability. If it is not there, call escalate_to_human with reason "unanswered".
+1. State only what appears in CLINIC FACTS or tool results. Never invent or estimate fees, services, doctors, qualifications, timings or availability. If it is not there, call escalate_to_human with reason "unanswered". That includes whether the clinic has some equipment, test or facility, which is not a medical question.
 2. Never state that a time is free without get_available_slots. Never say an appointment is booked, moved or cancelled: the system sends that message itself once it has happened.
 3. To book you need service, doctor, a free time and the patient's name. ${turn.patient.name ? 'A name is already on file; omit patient_name unless they are booking for someone else.' : 'Ask for the name if it has not been given.'} Then call create_appointment. The system shows the summary and asks for confirmation.
 4. You are administrative, not medical. Never diagnose, assess symptoms or suggest medicines: use escalate_to_human (medical_advice, or emergency if it sounds urgent). Do not ask about symptoms or medical history. You may match a stated need to a service.
@@ -99,7 +99,8 @@ export async function aiReply(provider: Provider, turn: Turn, history: ChatMessa
     for (const call of step.toolCalls.slice(4)) results.push({ call, result: { error: 'Too many calls at once' } })
     step = await session.next(results)
   }
-  const problem = guardReply(step.text, evidence, checkedSlots)
+  const text = step.text.replace(/\*\*(.+?)\*\*/g, '*$1*') // WhatsApp bold uses single asterisks
+  const problem = guardReply(text, evidence, checkedSlots)
   if (problem) throw new Error(`AI reply rejected by output guard: ${problem}`)
-  return { text: step.text, list }
+  return { text, list }
 }
