@@ -56,7 +56,7 @@ export async function testKnowledge(question: string) {
 export async function saveAi(_: Result | null, fd: FormData) {
   return act({ admin: true, input: formObject(fd), schema: z.object({
     auto_reply_enabled: bool, receptionist_name: z.string().trim().min(1).max(40), response_tone: z.enum(['warm', 'professional', 'concise']), supported_languages: z.array(z.enum(['en', 'hi', 'kn'])).min(1, 'choose at least one'),
-    provider: z.enum(['auto', 'gemini', 'openai', 'builtin']), pause_on_complaint: bool, pause_on_medical_advice: bool, pause_on_unanswered: bool, pause_on_booking_failure: bool,
+    provider: z.enum(['auto', 'groq', 'gemini', 'openai', 'builtin']), pause_on_complaint: bool, pause_on_medical_advice: bool, pause_on_unanswered: bool, pause_on_booking_failure: bool,
     notify_confirmation: bool, notify_reschedule: bool, notify_cancellation: bool, reminder_hours: csv,
   }), run: async (m, { reminder_hours, ...v }) => {
     const offsets = z.array(z.coerce.number().min(0.25, 'reminders must be at least 15 minutes before').max(336)).max(5, 'use at most five reminders').safeParse(reminder_hours)

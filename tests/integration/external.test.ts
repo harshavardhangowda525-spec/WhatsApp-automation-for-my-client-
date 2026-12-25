@@ -111,8 +111,8 @@ describe('AI model', () => {
     script = [gCall('confirm_pending_action', {})]
     expect(await p.say('that all looks great to me, go on')).toContain('Appointment confirmed'); expect(await p.appointments()).toHaveLength(1)
   })
-  it('books through an OpenAI-compatible provider, sending back only standard fields', async () => {
-    const c2 = await makeClinic({ ai: { provider: 'openai' } }); Object.assign(process.env, { OPENAI_API_KEY: 'fake', OPENAI_MODEL: 'some-model, spare-model', OPENAI_BASE_URL: `${ai.url}/openai/v1` })
+  it('books through Groq, sending back only standard fields', async () => {
+    const c2 = await makeClinic({ ai: { provider: 'groq' } }); Object.assign(process.env, { GROQ_API_KEY: 'fake', GROQ_MODEL: 'some-model, spare-model', GROQ_BASE_URL: `${ai.url}/openai/v1` })
     const say = (content: string) => () => ({ body: { choices: [{ message: { role: 'assistant', content, reasoning: 'private' } }] } })
     const call = (name: string, args: unknown) => () => ({ body: { choices: [{ message: { role: 'assistant', content: null, reasoning: 'private', tool_calls: [{ id: 'call_1', type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }] } })
     try {
@@ -125,7 +125,7 @@ describe('AI model', () => {
       ai.calls.length = 0; script = [() => ({ status: 429, body: { error: 'limit' } }), say('Please bring your **ID card**.')]
       expect(await p.say('one more thing, should i carry anything along')).toContain('your *ID card*.'); expect(ai.calls.map((x) => x.body.model)).toEqual(['some-model', 'spare-model'])
       script = [call('confirm_pending_action', {})]; expect(await p.say('that all looks great to me, go on')).toContain('Appointment confirmed'); expect(await p.appointments()).toHaveLength(1)
-    } finally { for (const k of ['OPENAI_API_KEY', 'OPENAI_MODEL', 'OPENAI_BASE_URL']) delete process.env[k]; await destroyClinic(c2.id) }
+    } finally { for (const k of ['GROQ_API_KEY', 'GROQ_MODEL', 'GROQ_BASE_URL']) delete process.env[k]; await destroyClinic(c2.id) }
   })
   it('cannot confirm in the same turn that proposed', async () => {
     const p = makePatient(c); const day = nextWorkday(4)

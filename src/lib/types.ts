@@ -14,7 +14,7 @@ export interface Clinic {
 }
 export interface AiSettings {
   clinic_id: string; auto_reply_enabled: boolean; receptionist_name: string; response_tone: 'warm' | 'professional' | 'concise'
-  supported_languages: Lang[]; provider: 'auto' | 'gemini' | 'openai' | 'builtin'
+  supported_languages: Lang[]; provider: 'auto' | 'groq' | 'gemini' | 'openai' | 'builtin'
   pause_on_complaint: boolean; pause_on_medical_advice: boolean; pause_on_unanswered: boolean; pause_on_booking_failure: boolean
   notify_confirmation: boolean; notify_reschedule: boolean; notify_cancellation: boolean; reminder_offsets_minutes: number[]
 }

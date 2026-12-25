@@ -7,7 +7,7 @@ flowchart LR
   S[Dashboard simulator] --> Q
   W --> Q[(webhook_events queue)]
   Q --> E[Conversation pipeline]
-  E --> A[Gemini or OpenAI, or built-in engine]
+  E --> A[Groq, Gemini or OpenAI, or built-in engine]
   A -- validated tools only --> F[(Postgres booking functions)]
   E --> O[Outbound messages] --> M
   F --> N[(notification_jobs)] --> O

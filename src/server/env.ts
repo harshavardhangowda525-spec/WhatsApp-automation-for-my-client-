@@ -7,6 +7,8 @@ const req = (k: string) => {
   return v
 }
 
+const list = (k: string, fallback = '') => (opt(k) ?? fallback).split(',').map((s) => s.trim()).filter(Boolean)
+
 /** Read lazily so a missing optional integration never breaks unrelated features. */
 export const env = {
   get databaseUrl() { return req('DATABASE_URL') },
@@ -28,9 +30,8 @@ export const env = {
     get geminiKey() { return opt('GEMINI_API_KEY') },
     get geminiModel() { return opt('GEMINI_MODEL') ?? 'gemini-3.5-flash' },
     get geminiBaseUrl() { return opt('GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com/v1beta' },
-    get openaiKey() { return opt('OPENAI_API_KEY') },
-    get openaiModels() { return (opt('OPENAI_MODEL') ?? '').split(',').map((s) => s.trim()).filter(Boolean) },
-    get openaiBaseUrl() { return opt('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1' },
+    get groq() { return { key: opt('GROQ_API_KEY'), models: list('GROQ_MODEL', 'openai/gpt-oss-120b,openai/gpt-oss-20b'), baseUrl: opt('GROQ_BASE_URL') ?? 'https://api.groq.com/openai/v1' } },
+    get openai() { return { key: opt('OPENAI_API_KEY'), models: list('OPENAI_MODEL'), baseUrl: opt('OPENAI_BASE_URL') ?? 'https://api.openai.com/v1' } },
   },
   google: {
     get email() { return opt('GOOGLE_SERVICE_ACCOUNT_EMAIL') },

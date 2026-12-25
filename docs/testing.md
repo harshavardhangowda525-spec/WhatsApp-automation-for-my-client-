@@ -42,7 +42,7 @@ Run `npm run test:unit` alone if you have no database. Do not run the worker, or
 These ran only against stand-ins or not at all:
 
 - Real patient messages through Meta's WhatsApp API, and template approval (the credentials, webhook verification and connection check have passed against Meta)
-- Real Gemini or OpenAI replies: their quality, and their speed against the 1 to 3 second target
+- Real Gemini or OpenAI replies. Groq was tried with short conversations in English, Kannada and Hindi: replies took 0.5 to 2 seconds
 - Copying to a real Google Calendar
 - Deployment to Render
 - Kannada and Hindi wording has not been reviewed by a native speaker

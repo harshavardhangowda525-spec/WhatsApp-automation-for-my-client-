@@ -11,7 +11,7 @@ export interface ToolResult { call: ToolCall; result: unknown }
 /** One conversation turn with a model. Provider-specific history stays inside the session,
  *  so a new provider only has to implement this interface. */
 export interface Session { next(results?: ToolResult[]): Promise<Step> }
-export interface Provider { name: 'gemini' | 'openai'; start(o: { system: string; messages: ChatMessage[]; tools: ToolSpec[]; signal: AbortSignal }): Session }
+export interface Provider { name: 'gemini' | 'groq' | 'openai'; start(o: { system: string; messages: ChatMessage[]; tools: ToolSpec[]; signal: AbortSignal }): Session }
 
 export class ProviderError extends Error { constructor(message: string, readonly status?: number) { super(message) } }
 
@@ -55,21 +55,22 @@ export const gemini: Provider = {
   },
 }
 
-export const openai: Provider = {
-  name: 'openai',
+/** Groq and OpenAI share one request format. */
+const chatCompletions = (name: 'groq' | 'openai'): Provider => ({
+  name,
   start({ system, messages, tools, signal }) {
     const history: any[] = [{ role: 'system', content: system }, ...messages.map((m) => ({ role: m.role, content: m.text }))]
+    const { key, models, baseUrl } = env.ai[name]
     let at = 0
     return {
       async next(results) {
         for (const r of results ?? []) history.push({ role: 'tool', tool_call_id: r.call.id, content: JSON.stringify(r.result) })
-        const ask = (model: string, last: boolean) => post(`${env.ai.openaiBaseUrl}/chat/completions`, { Authorization: `Bearer ${env.ai.openaiKey}` }, {
+        const ask = (model: string, last: boolean) => post(`${baseUrl}/chat/completions`, { Authorization: `Bearer ${key}` }, {
           model, messages: history, tools: tools.map((t) => ({ type: 'function', function: t })), max_completion_tokens: 2048,
-          // An OpenAI option; compatible services such as Groq may reject it.
-          ...(new URL(env.ai.openaiBaseUrl).hostname === 'api.openai.com' ? { store: false } : {}),
+          ...(name === 'openai' ? { store: false } : {}), // OpenAI only: do not keep the conversation
         }, signal, last)
         // Rate limits are per model, so when one is used up the next in the list takes over.
-        const models = env.ai.openaiModels; let res: any
+        let res: any
         for (; ;) {
           try { res = await ask(models[at], at === models.length - 1); break } catch (e) { if (!(e instanceof ProviderError && e.status === 429) || at === models.length - 1) throw e; at++ }
         }
@@ -84,15 +85,19 @@ export const openai: Provider = {
       },
     }
   },
-}
+})
+export const groq = chatCompletions('groq')
+export const openai = chatCompletions('openai')
 
 export function availableProviders() {
-  return { gemini: Boolean(env.ai.geminiKey), openai: Boolean(env.ai.openaiKey && env.ai.openaiModels.length) }
+  const ready = (p: { key?: string; models: string[] }) => Boolean(p.key && p.models.length)
+  return { groq: ready(env.ai.groq), gemini: Boolean(env.ai.geminiKey), openai: ready(env.ai.openai) }
 }
 /** Providers to try in order. An empty list means the built-in engine answers. */
 export function selectProviders(setting: AiSettings['provider']): Provider[] {
   const on = availableProviders()
   if (setting === 'builtin') return []
-  const order = setting === 'openai' ? [openai, gemini] : [gemini, openai]
+  const all = [groq, gemini, openai]
+  const order = [...all.filter((p) => p.name === setting), ...all.filter((p) => p.name !== setting)]
   return order.filter((p) => on[p.name])
 }
