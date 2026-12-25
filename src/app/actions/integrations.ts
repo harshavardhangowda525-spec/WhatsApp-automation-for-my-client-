@@ -41,7 +41,7 @@ export async function checkWhatsApp() {
   return act({ admin: true, schema: z.undefined(), input: undefined, run: async (m) => {
     const cfg = await getWhatsAppConfig(m.clinicId)
     if (cfg.source === 'none') throw new UserError('Add an access token and phone number ID first.')
-    const save = (ok: boolean, error: string | null) => db().from('integration_settings').update({ last_ok: ok, last_error: error, last_checked_at: new Date().toISOString() }).eq('clinic_id', m.clinicId).eq('provider', 'whatsapp')
+    const save = (ok: boolean, error: string | null) => db().from('integration_settings').upsert({ clinic_id: m.clinicId, provider: 'whatsapp', last_ok: ok, last_error: error, last_checked_at: new Date().toISOString() }, { onConflict: 'clinic_id,provider' })
     try { const i = await checkConnection(cfg); await save(true, null); return { message: `Connected to ${i.verified_name ?? 'WhatsApp'} (${i.display_phone_number ?? cfg.phoneNumberId})` } } catch (e) { await save(false, (e as Error).message); return friendly(e) }
   } })
 }

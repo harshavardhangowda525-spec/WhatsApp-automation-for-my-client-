@@ -38,6 +38,15 @@ describe('webhook', () => {
     const q = (t: string) => new URLSearchParams({ 'hub.mode': 'subscribe', 'hub.verify_token': t, 'hub.challenge': '12345' })
     expect(await verifySubscription(q(`verify-${clinic.id}`))).toEqual({ status: 200, body: '12345' }); expect((await verifySubscription(q('wrong'))).status).toBe(403)
   })
+  it('verifies a clinic configured only by environment variables', async () => {
+    const c = await makeClinic(); const slug = must(await db().from('clinics').select('slug').eq('id', c.id).single()).slug
+    await db().from('integration_settings').delete().eq('clinic_id', c.id)
+    const old = process.env.DEFAULT_CLINIC_SLUG; Object.assign(process.env, { DEFAULT_CLINIC_SLUG: slug, WHATSAPP_VERIFY_TOKEN: 'env-only-token' })
+    try {
+      expect((await verifySubscription(new URLSearchParams({ 'hub.mode': 'subscribe', 'hub.verify_token': 'env-only-token', 'hub.challenge': '7' }))).status).toBe(200)
+      expect(must(await db().from('integration_settings').select('webhook_verified_at').eq('clinic_id', c.id).single()).webhook_verified_at).toBeTruthy()
+    } finally { delete process.env.WHATSAPP_VERIFY_TOKEN; if (old) process.env.DEFAULT_CLINIC_SLUG = old; else delete process.env.DEFAULT_CLINIC_SLUG; await destroyClinic(c.id) }
+  })
   it('refuses unsigned, wrongly signed and unknown-number deliveries', async () => {
     const m = textMessage(PHONE, 'hi'); expect((await post(m, 'bad-secret')).status).toBe(401)
     expect((await receive(signed(clinic.phoneNumberId, m).raw, null)).status).toBe(401); const u = signed('99999999999', m); expect((await receive(u.raw, u.signature)).status).toBe(401)

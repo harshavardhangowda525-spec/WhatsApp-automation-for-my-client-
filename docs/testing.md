@@ -13,7 +13,7 @@ Run `npm run test:unit` alone if you have no database. Do not run the worker, or
 | Check | Result |
 |---|---|
 | Unit tests | 88 of 88 passed |
-| Integration tests, on a real local Postgres | 55 of 55 passed |
+| Integration tests, on a real local Postgres | 56 of 56 passed |
 | Same access and booking tests against the hosted Neon database | 16 access tests and 4 booking tests passed |
 | Type check, production build | Passed |
 | `npm audit`, production packages | 0 vulnerabilities |

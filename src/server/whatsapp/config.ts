@@ -55,10 +55,15 @@ export async function findConfigByPhoneNumberId(phoneNumberId: string): Promise<
 }
 
 export async function isKnownVerifyToken(check: (t: string) => boolean): Promise<string | null> {
-  const rows = must(await db().from('integration_settings').select('clinic_id').eq('provider', 'whatsapp'))
-  for (const r of rows) {
-    const c = await getWhatsAppConfig(r.clinic_id)
-    if (c.verifyToken && check(c.verifyToken)) return r.clinic_id
+  const [rows, main] = await Promise.all([
+    db().from('integration_settings').select('clinic_id').eq('provider', 'whatsapp'),
+    db().from('clinics').select('id').eq('slug', defaultSlug()).maybeSingle(),
+  ])
+  // The default clinic can be configured by environment variables alone, with nothing saved.
+  const ids = new Set<string>([...must(rows).map((r) => r.clinic_id), ...(main.data ? [main.data.id] : [])])
+  for (const id of ids) {
+    const c = await getWhatsAppConfig(id)
+    if (c.verifyToken && check(c.verifyToken)) return id
   }
   return null
 }

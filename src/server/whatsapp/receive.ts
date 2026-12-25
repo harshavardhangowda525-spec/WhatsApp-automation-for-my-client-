@@ -9,7 +9,7 @@ export async function verifySubscription(p: URLSearchParams): Promise<{ status: 
   if (p.get('hub.mode') !== 'subscribe' || !token || !challenge || !/^[\w-]{1,200}$/.test(challenge)) return { status: 400, body: 'Bad request' }
   const clinicId = await isKnownVerifyToken((t) => safeEqual(t, token))
   if (!clinicId) return { status: 403, body: 'Forbidden' }
-  await db().from('integration_settings').update({ webhook_verified_at: new Date().toISOString() }).eq('clinic_id', clinicId).eq('provider', 'whatsapp')
+  await db().from('integration_settings').upsert({ clinic_id: clinicId, provider: 'whatsapp', webhook_verified_at: new Date().toISOString() }, { onConflict: 'clinic_id,provider' })
   return { status: 200, body: challenge }
 }
 
