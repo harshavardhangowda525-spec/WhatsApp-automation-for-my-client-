@@ -63,11 +63,14 @@ export const openai: Provider = {
       async next(results) {
         for (const r of results ?? []) history.push({ role: 'tool', tool_call_id: r.call.id, content: JSON.stringify(r.result) })
         const res = await post(`${env.ai.openaiBaseUrl}/chat/completions`, { Authorization: `Bearer ${env.ai.openaiKey}` }, {
-          model: env.ai.openaiModel, messages: history, tools: tools.map((t) => ({ type: 'function', function: t })), max_completion_tokens: 2048, store: false,
+          model: env.ai.openaiModel, messages: history, tools: tools.map((t) => ({ type: 'function', function: t })), max_completion_tokens: 2048,
+          // An OpenAI option; compatible services such as Groq may reject it.
+          ...(new URL(env.ai.openaiBaseUrl).hostname === 'api.openai.com' ? { store: false } : {}),
         }, signal)
         const msg = res.choices?.[0]?.message
         if (!msg) throw new ProviderError('AI provider returned no content')
-        history.push(msg)
+        // Only standard fields go back: some services reject their own extras, such as reasoning.
+        history.push({ role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {}) })
         return {
           text: (msg.content ?? '').trim(), raw: msg,
           toolCalls: (msg.tool_calls ?? []).map((c: any) => { let args: unknown = null; try { args = JSON.parse(c.function.arguments || '{}') } catch { /* rejected by validation */ } return { id: c.id, name: c.function.name, args } }),
