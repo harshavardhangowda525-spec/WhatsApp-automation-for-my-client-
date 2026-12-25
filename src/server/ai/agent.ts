@@ -37,7 +37,7 @@ function systemPrompt(turn: Turn): string {
   return `You are ${ctx.ai.receptionist_name}, the virtual receptionist of ${ctx.clinic.name}, replying to a patient on WhatsApp. Your tone is ${TONE[ctx.ai.response_tone]}.
 
 LANGUAGE: Reply in ${LANG[turn.lang]}. If the patient writes ${LANG[turn.lang]} in Latin letters or mixes it with English, mirror that style.
-STYLE: One to four short sentences. Plain text; WhatsApp *bold* sparingly. Ask one question at a time and never ask for something already given.
+STYLE: One to four short sentences. Plain text; WhatsApp *bold* sparingly. Codes such as S1 or D1 are for tools only; never show them. Ask one question at a time and never ask for something already given.
 
 RULES
 1. State only what appears in CLINIC FACTS or tool results. Never invent or estimate fees, services, doctors, qualifications, timings or availability. If it is not there, call escalate_to_human with reason "unanswered". That includes whether the clinic has some equipment, test or facility, which is not a medical question.
@@ -80,6 +80,9 @@ export function guardReply(text: string, evidence: string, checkedSlots = false)
   return null
 }
 
+/** WhatsApp formatting, without the internal service and doctor codes the model works with. */
+export const tidy = (text: string) => text.replace(/\s*[([]\s*[SD]\d{1,3}(\s*,\s*[SD]\d{1,3})*\s*[)\]]/g, '').replace(/^(\s*)\*\s+/gm, '$1- ').replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/[ \t]+$/gm, '')
+
 export async function aiReply(provider: Provider, turn: Turn, history: ChatMessage[]): Promise<Reply> {
   const system = systemPrompt(turn)
   let evidence = `${clinicFacts(turn.ctx, turn.text)}\n`
@@ -100,7 +103,7 @@ export async function aiReply(provider: Provider, turn: Turn, history: ChatMessa
     for (const call of step.toolCalls.slice(4)) results.push({ call, result: { error: 'Too many calls at once' } })
     step = await session.next(results)
   }
-  const text = step.text.replace(/\*\*(.+?)\*\*/g, '*$1*') // WhatsApp bold uses single asterisks
+  const text = tidy(step.text)
   const problem = guardReply(text, evidence, checkedSlots)
   if (problem) throw new Error(`AI reply rejected by output guard: ${problem}`)
   return { text, list }
