@@ -184,13 +184,22 @@ describe('safety and people', () => {
     expect(await p.say('my father has chest pain and cannot breathe')).toMatch(/112[\s\S]*108/)
     expect((await p.conversation()).ai_paused).toBe(true)
     const e = must(await db().from('escalation_requests').select('reason,priority').eq('conversation_id', (await p.conversation()).id)); expect(e).toEqual([{ reason: 'emergency', priority: 'urgent' }])
-    expect(await p.say('hello?')).toBe(''); expect(await p.say('he is unconscious now')).toContain('112')
+    expect(await p.say('hello?')).toContain('call 112'); expect(await p.say('he is unconscious now')).toContain('112')
   })
-  it('hands over to a person, stays quiet, and resumes when told to', async () => {
+  it('hands over to a person, never leaves the patient in silence, and is quiet once staff step in', async () => {
     const p = makePatient(clinic); expect(await p.say('I want to talk to a human')).toContain('reception team')
-    expect(await p.say('what are your fees')).toBe('')
+    expect(await p.say('what are your fees')).toContain('Our team has your request'); expect(p.options().map((o) => o.id)).toEqual(['menu:resume'])
     const c = await p.conversation(); expect(c).toMatchObject({ ai_paused: true, status: 'needs_human' })
-    await db().from('conversations').update({ ai_paused: false, status: 'open' }).eq('id', c.id)
+    expect(await p.tapId('menu:resume')).toContain('I am back'); expect(await p.say('what are your fees')).toContain('₹500')
+    expect(await p.conversation()).toMatchObject({ ai_paused: false, status: 'needs_human' })
+    await db().from('conversations').update({ ai_paused: true, ai_paused_reason: 'staff_reply' }).eq('id', c.id)
+    const count = async () => must(await db().from('messages').select('id').eq('conversation_id', c.id).eq('direction', 'outbound')).length
+    const before = await count(); await p.say('what are your fees'); await p.tapId('menu:resume'); expect(await count()).toBe(before)
+  })
+  it('refuses a late change without going quiet', async () => {
+    const p = makePatient(clinic); await p.say('hi'); const c = await p.conversation()
+    const book = await db().from('appointments').insert({ clinic_id: clinic.id, patient_id: c.patient_id, doctor_id: clinic.doctorId, service_id: clinic.serviceId, patient_name: 'Nisha Verma', booking_ref: 'TST-ABCDEF', starts_at: new Date(Date.now() + 3600_000).toISOString(), ends_at: new Date(Date.now() + 5400_000).toISOString(), busy_until: new Date(Date.now() + 5400_000).toISOString(), status: 'confirmed', source: 'dashboard' }).select('id').single()
+    expect(await p.tapId(`cancel:${must(book).id}`)).toContain('too close'); expect(await p.conversation()).toMatchObject({ ai_paused: false, status: 'needs_human' })
     expect(await p.say('what are your fees')).toContain('₹500')
   })
   it('honours STOP and START', async () => {

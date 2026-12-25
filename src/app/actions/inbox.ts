@@ -18,7 +18,7 @@ export async function sendStaffReply(input: { conversation_id: string; text: str
   return act({ schema: z.object({ conversation_id: z.uuid(), text: z.string().trim().min(1).max(4000) }), input, run: async (m, v) => {
     const c = await own(m, v.conversation_id)
     // A person has stepped in: the assistant stays quiet until it is resumed.
-    if (!c.ai_paused) { must(await db().from('conversations').update({ ai_paused: true, ai_paused_reason: 'staff_reply' }).eq('id', c.id).select('id')); await audit(m, 'conversation.taken_over', c.id) }
+    if (!c.ai_paused || !c.ai_paused_reason?.startsWith('staff')) { must(await db().from('conversations').update({ ai_paused: true, ai_paused_reason: 'staff_reply' }).eq('id', c.id).select('id')); await audit(m, 'conversation.taken_over', c.id) }
     const r = await sendOutbound({ clinicId: m.clinicId, conversationId: c.id, author: 'staff', sentBy: m.userId, idempotencyKey: `staff:${randomUUID()}`, reply: { text: v.text } })
     if (r.status === 'failed') throw new UserError(`Not delivered. ${r.error ?? ''}`)
     return { message: r.status === 'queued' ? 'WhatsApp is busy; the message will be retried.' : 'Sent' }

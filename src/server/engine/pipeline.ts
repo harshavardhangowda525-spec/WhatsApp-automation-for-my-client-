@@ -101,7 +101,7 @@ async function handleMessage(ev: EventRow): Promise<void> {
     ...(ins.error ? {} : { unread_count: conv.unread_count + 1 }), ...(conv.status === 'closed' ? { status: 'open' } : {}),
   }).eq('id', conv.id).select('id'))
   if (patient.preferred_language !== turn.lang) await db().from('patients').update({ preferred_language: turn.lang }).eq('id', patient.id)
-  if (m.channel === 'whatsapp') void getWhatsAppConfig(ev.clinic_id).then((c) => markRead(c, m.message_id)).catch(() => {})
+  if (m.channel === 'whatsapp') void getWhatsAppConfig(ev.clinic_id).then((c) => markRead(c, m.message_id, ctx.ai.auto_reply_enabled && !heldByStaff(conv))).catch(() => {})
 
   const out = await respond(turn, m)
   must(await db().from('conversations').update({ state: { ...turn.state, at: Date.now() } }).eq('id', conv.id).select('id'))
@@ -116,6 +116,9 @@ async function handleMessage(ev: EventRow): Promise<void> {
   }
   await sendOutbound({ clinicId: ev.clinic_id, conversationId: conv.id, author: 'ai', idempotencyKey: `evt:${ev.id}`, reply, engine: out.engine, latencyMs: Date.now() - started })
 }
+
+/** A staff member took over or has replied, so the assistant must not interrupt. */
+const heldByStaff = (c: Conversation) => c.ai_paused && Boolean(c.ai_paused_reason?.startsWith('staff'))
 
 type Out = { reply: Reply; engine: string } | null
 
@@ -139,7 +142,17 @@ export async function respond(turn: Turn, m: MessageEvent): Promise<Out> {
       return flow({ text: t(opt === 'stop' ? 'stopped' : 'started', lang) })
     }
   }
-  if (conv.ai_paused || !ctx.ai.auto_reply_enabled) return null
+  if (!ctx.ai.auto_reply_enabled || heldByStaff(conv)) return null
+  if (conv.ai_paused) {
+    // Handed over, but nobody has answered yet: say so rather than leaving the patient in silence.
+    if (m.interactive_id === 'menu:resume') {
+      must(await db().from('conversations').update({ ai_paused: false, ai_paused_reason: null }).eq('id', conv.id).select('id')) // still marked for staff
+      return flow({ text: t('resumed', lang), buttons: menuButtons(lang) })
+    }
+    if (!(await rateLimit(`wait:${conv.id}`, 60, 3))) return null
+    const urgent = conv.ai_paused_reason === 'emergency' ? `${t('waiting_emergency', lang, { number })}\n\n` : ''
+    return flow({ text: urgent + t('waiting', lang), buttons: [{ id: 'menu:resume', title: t('btn_resume', lang) }] })
+  }
 
   if (!(await rateLimit(`msg:${conv.id}`, 60, 20))) {
     return (await rateLimit(`slow:${conv.id}`, 300, 1)) ? flow({ text: t('slow_down', lang) }) : null

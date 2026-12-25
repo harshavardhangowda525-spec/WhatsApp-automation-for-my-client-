@@ -54,9 +54,9 @@ export async function sendMessage(cfg: WhatsAppConfig, to: string, message: Reco
 }
 
 /** Blue ticks plus a typing indicator while the reply is prepared. Best effort. */
-export async function markRead(cfg: WhatsAppConfig, messageId: string): Promise<void> {
+export async function markRead(cfg: WhatsAppConfig, messageId: string, typing = true): Promise<void> {
   if (!cfg.phoneNumberId) return
-  await call(cfg, `${cfg.phoneNumberId}/messages`, { method: 'POST', timeoutMs: 4000, body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: messageId, typing_indicator: { type: 'text' } }) }).catch(() => {})
+  await call(cfg, `${cfg.phoneNumberId}/messages`, { method: 'POST', timeoutMs: 4000, body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: messageId, ...(typing ? { typing_indicator: { type: 'text' } } : {}) }) }).catch(() => {})
 }
 
 export const checkConnection = (cfg: WhatsAppConfig) =>

@@ -17,11 +17,11 @@ const HORIZON_DAYS = 21
 const PAGE = 8
 
 // ───────── Escalation ─────────
-export async function escalate(turn: Turn, reason: EscalationReason, summary = ''): Promise<void> {
+export async function escalate(turn: Turn, reason: EscalationReason, summary = '', mayPause = true): Promise<void> {
   const ai = turn.ctx.ai
-  const pause = reason === 'human_requested' || reason === 'emergency' || reason === 'data_request'
+  const pause = mayPause && (reason === 'human_requested' || reason === 'emergency' || reason === 'data_request'
     || (reason === 'complaint' && ai.pause_on_complaint) || (reason === 'medical_advice' && ai.pause_on_medical_advice)
-    || (reason === 'unanswered' && ai.pause_on_unanswered) || (reason === 'booking_failure' && ai.pause_on_booking_failure)
+    || (reason === 'unanswered' && ai.pause_on_unanswered) || (reason === 'booking_failure' && ai.pause_on_booking_failure))
   const priority = reason === 'emergency' ? 'urgent' : reason === 'complaint' || reason === 'human_requested' ? 'high' : 'normal'
   const res = await db().from('escalation_requests').insert({ clinic_id: turn.conv.clinic_id, conversation_id: turn.conv.id, reason, priority, summary: summary.slice(0, 300) })
   if (res.error && res.error.code !== '23505') throw new Error(res.error.message) // 23505: already open
@@ -200,11 +200,15 @@ export async function proposeCancel(turn: Turn, a: AppointmentInfo): Promise<Rep
     buttons: [{ id: `confirm:${id}`, title: t('btn_yes_cancel', turn.lang) }, { id: `move:${a.id}`, title: t('btn_move', turn.lang) }, { id: `decline:${id}`, title: t('btn_keep', turn.lang) }],
   }
 }
+/** Staff are told, but the assistant stays available: the patient did not ask for a person. */
+async function lateChange(turn: Turn, summary: string): Promise<Reply> {
+  await escalate(turn, 'human_requested', summary, false)
+  turn.state = {}
+  return { text: `${t('cutoff', turn.lang)}\n\n${t('cutoff_next', turn.lang, { phone: turn.ctx.clinic.phone })}`, buttons: menuButtons(turn.lang) }
+}
 async function cutoffReply(turn: Turn, a: AppointmentInfo): Promise<Reply | null> {
   if (new Date(a.starts_at).getTime() - Date.now() >= turn.ctx.clinic.cancel_cutoff_minutes * 60_000) return null
-  await escalate(turn, 'human_requested', `Late change request for ${a.booking_ref}`)
-  turn.state = {}
-  return { text: `${t('cutoff', turn.lang)}\n\n${t('human', turn.lang)}` }
+  return lateChange(turn, `Late change request for ${a.booking_ref}`)
 }
 
 export async function startReschedule(turn: Turn, a: AppointmentInfo, extra: Partial<Draft> = {}): Promise<Reply> {
@@ -273,8 +277,7 @@ export async function commit(turn: Turn, pendingId: string): Promise<Reply> {
       await escalate(turn, 'booking_failure', 'Maximum active bookings reached'); turn.state = {}
       return { text: `${t('too_many', lang)}\n\n${t('human', lang)}` }
     case 'cutoff_passed':
-      await escalate(turn, 'human_requested', 'Late change request'); turn.state = {}
-      return { text: `${t('cutoff', lang)}\n\n${t('human', lang)}` }
+      return lateChange(turn, 'Late change request')
     default:
       await escalate(turn, 'booking_failure', `Booking error: ${r.error}`); turn.state = {}
       return { text: t('booking_error', lang) }
