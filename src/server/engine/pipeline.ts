@@ -196,10 +196,14 @@ export async function respond(turn: Turn, m: MessageEvent): Promise<Out> {
   return { reply: await builtinReply(turn), engine: 'builtin' }
 }
 
+const STALE_MS = 3 * 60_000
+
 /** A short window of recent messages: enough context without resending the whole chat. */
 async function recentHistory(turn: Turn, currentId: string): Promise<ChatMessage[]> {
-  const rows = must(await db().from('messages').select('author,body,wa_message_id').eq('conversation_id', turn.conv.id).gt('created_at', new Date(Date.now() - 24 * 3600_000).toISOString())
-    .order('created_at', { ascending: false }).limit(HISTORY + 1)) as { author: string; body: string; wa_message_id: string | null }[]
+  const rows = must(await db().from('messages').select('author,body,wa_message_id,created_at').eq('conversation_id', turn.conv.id).gt('created_at', new Date(Date.now() - 24 * 3600_000).toISOString())
+    .order('created_at', { ascending: false }).limit(HISTORY + 1)) as { author: string; body: string; wa_message_id: string | null; created_at: string }[]
+  // Messages left unanswered a while ago, such as during a handover, are not requests to act on now.
+  while (rows.length && (rows[0].wa_message_id === currentId || (rows[0].author === 'patient' && Date.now() - new Date(rows[0].created_at).getTime() > STALE_MS))) rows.shift()
   const out: ChatMessage[] = []
   for (const r of rows.reverse()) {
     if (r.wa_message_id === currentId) continue

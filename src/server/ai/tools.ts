@@ -61,6 +61,13 @@ export interface ToolOutcome {
   /** Free times to attach to the model's reply as a tappable list. */ list?: Reply['list']
 }
 
+/** Lets the model recover when it picks up a past or unknown booking, instead of answering the patient with an error. */
+async function notUpcoming(turn: Turn, bookingRef: string): Promise<ToolOutcome | null> {
+  const list = await myAppointments(turn)
+  if (list.some((x) => x.booking_ref === bookingRef.toUpperCase())) return null
+  return { result: { error: `This patient has no upcoming appointment with that reference. Upcoming: ${list.map((x) => x.booking_ref).join(', ') || 'none'}. If the latest message asked for this, say so; otherwise just answer the latest message.` } }
+}
+
 export async function runTool(turn: Turn, name: string, rawArgs: unknown): Promise<ToolOutcome> {
   const schema = SCHEMAS[name as ToolName]
   if (!schema) return { result: { error: 'Unknown tool' } }
@@ -121,12 +128,14 @@ export async function runTool(turn: Turn, name: string, rawArgs: unknown): Promi
     }
     case 'reschedule_appointment': {
       const a = parsed.data as z.infer<typeof SCHEMAS.reschedule_appointment>
+      const missing = await notUpcoming(turn, a.booking_ref); if (missing) return missing
       const [day, hm] = a.starts_at.split('T')
       const d = byCode(ctx.doctors, a.doctor)
       return { result: 'shown', reply: await pickAppointment(turn, 'move', a.booking_ref, { from: day, to: day, time: hm, ...(d ? { doctor_id: d.id } : {}) }) }
     }
     case 'cancel_appointment': {
       const a = parsed.data as z.infer<typeof SCHEMAS.cancel_appointment>
+      const missing = await notUpcoming(turn, a.booking_ref); if (missing) return missing
       return { result: 'shown', reply: await pickAppointment(turn, 'cancel', a.booking_ref) }
     }
     case 'confirm_pending_action': {

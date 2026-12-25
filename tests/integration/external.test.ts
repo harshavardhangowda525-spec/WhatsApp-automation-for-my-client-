@@ -146,6 +146,14 @@ describe('AI model', () => {
     script = [over, gText('I am Asha, the virtual receptionist.')]; expect(await p.say("what's your name")).toContain('Asha'); expect((await p.conversation()).ai_paused).toBe(false)
     script = [over, over]; await p.say('is the lady from the front desk around'); expect((await p.conversation()).ai_paused).toBe(true)
   })
+  it('does not act on messages left unanswered during a handover, or on a past booking', async () => {
+    const p = makePatient(c); script = [gText('Hello! How can I help?')]; await p.say('good day to you'); const conv = await p.conversation()
+    await db().from('messages').insert({ clinic_id: c.id, conversation_id: conv.id, direction: 'inbound', author: 'patient', kind: 'text', body: 'Cancel', created_at: new Date(Date.now() - 3600_000).toISOString() })
+    await db().from('messages').update({ created_at: new Date(Date.now() - 7200_000).toISOString() }).eq('conversation_id', conv.id).neq('body', 'Cancel')
+    ai.calls.length = 0; script = [gCall('cancel_appointment', { booking_ref: 'TST-ABCDEF' }), gText('Hello again! How can I help?')]
+    expect(await p.say('hello there again')).toContain('Hello again')
+    expect(JSON.stringify(ai.calls[0].body.contents)).not.toContain('Cancel'); expect(JSON.stringify(ai.calls[1].body.contents.at(-1))).toContain('no upcoming appointment')
+  })
   it('remembers a name given before a time is tapped', async () => {
     const p = makePatient(c); const day = nextWorkday(5)
     script = [gCall('get_available_slots', { service: 'S1', date_from: day, patient_name: 'Nisha Verma' }), gText('Which time suits you?')]; await p.say('hello again its nisha verma, id like to come by for a general check')
