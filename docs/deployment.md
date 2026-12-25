@@ -1,6 +1,6 @@
 # Deployment
 
-The Neon database exists and holds the demo clinic. The app itself is not hosted yet. Start with the demo clinic; connect a real clinic only after the checklist at the end.
+The demo clinic is live at https://whatsapp-clinic-receptionist.vercel.app, on Vercel (free Hobby plan, which is for non-commercial use) and Neon, with Meta's test number connected. The Neon schedule runs every 15 minutes. Vercel deploys production from `main`. Start with the demo clinic; connect a real clinic only after the checklist at the end.
 
 ## 1. Neon
 

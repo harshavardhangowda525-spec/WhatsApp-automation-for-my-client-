@@ -39,10 +39,10 @@ Run `npm run test:unit` alone if you have no database. Do not run the worker, or
 
 ## Not tested yet
 
-No credentials were available, so these ran only against stand-ins or not at all:
+These ran only against stand-ins or not at all:
 
-- Real messages through Meta's WhatsApp API, and template approval
+- Real patient messages through Meta's WhatsApp API, and template approval (the credentials, webhook verification and connection check have passed against Meta)
 - Real Gemini or OpenAI replies: their quality, and their speed against the 1 to 3 second target
 - Copying to a real Google Calendar
-- Deployments to Vercel or Render, and the Neon schedule
+- Deployment to Render
 - Kannada and Hindi wording has not been reviewed by a native speaker
