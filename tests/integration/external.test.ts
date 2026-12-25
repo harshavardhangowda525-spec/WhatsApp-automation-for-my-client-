@@ -111,6 +111,20 @@ describe('AI model', () => {
     script = [gCall('confirm_pending_action', {})]
     expect(await p.say('that all looks great to me, go on')).toContain('Appointment confirmed'); expect(await p.appointments()).toHaveLength(1)
   })
+  it('books through an OpenAI-compatible provider, sending back only standard fields', async () => {
+    const c2 = await makeClinic({ ai: { provider: 'openai' } }); Object.assign(process.env, { OPENAI_API_KEY: 'fake', OPENAI_MODEL: 'some-model', OPENAI_BASE_URL: `${ai.url}/openai/v1` })
+    const say = (content: string) => () => ({ body: { choices: [{ message: { role: 'assistant', content, reasoning: 'private' } }] } })
+    const call = (name: string, args: unknown) => () => ({ body: { choices: [{ message: { role: 'assistant', content: null, reasoning: 'private', tool_calls: [{ id: 'call_1', type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }] } })
+    try {
+      const p = makePatient(c2); const day = nextWorkday(3)
+      script = [call('get_available_slots', { service: 'S1', date_from: day, preferred_time: '10:00' }), say('Dr. Ananya Rao is free at that time. May I have your name?')]
+      expect(await p.say(`could you fit me in for a general check on ${day}, 10ish`)).toContain('May I have your name')
+      expect(ai.calls[1].path).toBe('/openai/v1/chat/completions'); expect(ai.calls[1].body.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'call_1' })
+      expect(JSON.stringify(ai.calls[1].body)).not.toMatch(/"reasoning"|"store"/)
+      script = [call('create_appointment', { service: 'S1', doctor: 'D1', starts_at: `${day}T10:00`, patient_name: 'Nisha Verma' })]; await p.say('sure its nisha verma, that works for me')
+      script = [call('confirm_pending_action', {})]; expect(await p.say('that all looks great to me, go on')).toContain('Appointment confirmed'); expect(await p.appointments()).toHaveLength(1)
+    } finally { for (const k of ['OPENAI_API_KEY', 'OPENAI_MODEL', 'OPENAI_BASE_URL']) delete process.env[k]; await destroyClinic(c2.id) }
+  })
   it('cannot confirm in the same turn that proposed', async () => {
     const p = makePatient(c); const day = nextWorkday(4)
     script = [() => ({ body: { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'create_appointment', args: { service: 'S1', doctor: 'D1', starts_at: `${day}T11:00`, patient_name: 'Nisha Verma' } } }, { functionCall: { name: 'confirm_pending_action', args: {} } }] } }] } })]
