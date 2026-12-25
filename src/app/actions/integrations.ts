@@ -22,7 +22,7 @@ export async function saveWhatsApp(_: Result | null, fd: FormData) {
   }), run: async (m, v) => {
     const allowlist = [...new Set(v.allowlist.split(/[,\n]/).map((x) => x.replace(/\D/g, '')).filter(Boolean).map((x) => (x.length === 10 ? `91${x}` : x)))]
     if (allowlist.some((x) => x.length < 11 || x.length > 15)) throw new UserError('Allowlist numbers need a country code, for example 919876543210.')
-    const row = (await db().from('integration_settings').select('secrets_encrypted').eq('clinic_id', m.clinicId).eq('provider', 'whatsapp').maybeSingle()).data
+    const row = (await db().from('integration_settings').select('config,secrets_encrypted').eq('clinic_id', m.clinicId).eq('provider', 'whatsapp').maybeSingle()).data
     let sealed = row?.secrets_encrypted ?? null
     const fresh = Object.fromEntries(Object.entries({ access_token: v.access_token, app_secret: v.app_secret, verify_token: v.verify_token }).filter(([, x]) => x))
     if (Object.keys(fresh).length) {
@@ -30,11 +30,13 @@ export async function saveWhatsApp(_: Result | null, fd: FormData) {
       let old = {}; if (sealed) { try { old = decryptJson(sealed) } catch { /* the key changed: replace what can no longer be read */ } }
       sealed = encryptJson({ ...old, ...fresh }) // blank fields keep the saved value
     }
-    const r = await db().from('integration_settings').upsert({ clinic_id: m.clinicId, provider: 'whatsapp', config: { phone_number_id: v.phone_number_id, business_account_id: v.business_account_id, allowlist_enabled: v.allowlist_enabled, allowlist }, secrets_encrypted: sealed, last_ok: null, last_error: null, last_checked_at: null, ...(v.verify_token ? { webhook_verified_at: null } : {}) }, { onConflict: 'clinic_id,provider' })
+    // Changing only the allowed numbers leaves the last connection check valid.
+    const before = row?.config ?? {}; const changed = Object.keys(fresh).length > 0 || (before.phone_number_id ?? '') !== v.phone_number_id || (before.business_account_id ?? '') !== v.business_account_id
+    const r = await db().from('integration_settings').upsert({ clinic_id: m.clinicId, provider: 'whatsapp', config: { phone_number_id: v.phone_number_id, business_account_id: v.business_account_id, allowlist_enabled: v.allowlist_enabled, allowlist }, secrets_encrypted: sealed, ...(changed ? { last_ok: null, last_error: null, last_checked_at: null } : {}), ...(v.verify_token ? { webhook_verified_at: null } : {}) }, { onConflict: 'clinic_id,provider' })
     if (r.error?.code === '23505') throw new UserError('That phone number ID is already connected to another clinic.')
     if (r.error) throw new Error(r.error.message)
     await db().from('audit_logs').insert({ clinic_id: m.clinicId, actor_type: 'staff', actor_id: m.userId, action: 'integration.whatsapp_updated', entity: 'integration_settings', detail: { secrets_changed: Object.keys(fresh) } })
-    return { message: 'Saved. Run the connection check to verify.' }
+    return { message: changed ? 'Saved. Run the connection check to verify.' : 'Saved.' }
   } })
 }
 export async function checkWhatsApp() {
