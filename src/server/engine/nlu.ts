@@ -68,7 +68,9 @@ const MEDICAL = [
 export const asksMedicalAdvice = (text: string) => MEDICAL.some((r) => r.test(normalize(text)))
 
 const HUMAN = /(talk|speak|connect|chat|transfer|call).{0,25}(human|person|someone|agent|receptionist|staff|representative|manager|real)|human (please|agent|receptionist|support)|real person|^(human|agent|receptionist|operator)$|call me( back)?|(insaan|aadmi|staff|receptionist|kisi) se baat|baat kar(ni|na|wa)|(yaaradru|receptionist|staff|manushya).{0,12}(jothe|hatra|jote)|mathadbeku|maatadbeku|(इंसान|व्यक्ति|स्टाफ|रिसेप्शनिस्ट|किसी) से (बात|संपर्क)|बात कर(नी|ना|वा)|(ಸಿಬ್ಬಂದಿ|ವ್ಯಕ್ತಿ|ಮನುಷ್ಯ|ರಿಸೆಪ್ಷನಿಸ್ಟ್|ಯಾರಾದರ).{0,20}(ಮಾತ|ಸಂಪರ್ಕ|ಜೊತೆ)|ಮಾತನಾಡಬೇಕು/
-export const asksHuman = (text: string) => HUMAN.test(normalize(text))
+// "Are you a real person?" is a question about the assistant, not a request for staff.
+const ABOUT_BOT = /^(hey |hi |hello |so |wait |but )*(are you|r u|am i (talking|speaking|chatting)|is this|is it)\b(?!.*\b(connect|transfer|call|want|need|please|let me|can i|get me)\b).{0,30}(human|person|someone|real|agent|receptionist|staff)( or .{0,20})?$/
+export const asksHuman = (text: string) => { const n = normalize(text).replace(/[?!.\s]+$/, ''); return HUMAN.test(n) && !ABOUT_BOT.test(n) }
 const COMPLAINT = /complain|complaint|worst|terrible|horrible|pathetic|unprofessional|very bad (service|experience)|rude|(want|need|give).{0,10}refund|cheat|fraud|unacceptable|disappointed|not happy|shikayat|bakwas|bekar service|शिकायत|बकवास|घटिया|ದೂರು|ಕೆಟ್ಟ (ಸೇವೆ|ಅನುಭವ)|dooru kodbeku/
 export const isComplaint = (text: string) => COMPLAINT.test(normalize(text))
 const DATA_REQ = /(delete|remove|erase|access|export|copy of).{0,20}(my|mera|nanna).{0,12}(data|information|details|records?)|(data|जानकारी|ಮಾಹಿತಿ).{0,12}(delete|हटा|डिलीट|ಅಳಿಸ)/

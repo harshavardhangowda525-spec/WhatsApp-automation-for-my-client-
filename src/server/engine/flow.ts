@@ -10,6 +10,7 @@ import { inPart } from './nlu'
 export interface Turn {
   ctx: ClinicContext; patient: Patient; conv: Conversation; state: FlowState; lang: Lang
   eventId: string; text: string; source: 'whatsapp_ai' | 'simulator'; pending: PendingAction | null
+  /** The model has been asked once to double-check a handover it was not clearly asked for. */ handoverChecked?: boolean
 }
 
 const HORIZON_DAYS = 21

@@ -141,6 +141,16 @@ describe('AI model', () => {
     const p = makePatient(c); script = [gCall('get_available_slots', { service: "S1'; DROP TABLE appointments;--", date_from: 'soon' }), gText('Which day would you prefer?')]
     expect(await p.say('i would like to come in')).toContain('Which day'); expect(JSON.stringify(ai.calls[1].body.contents.at(-1))).toContain('Invalid arguments')
   })
+  it('does not go silent when the model mistakes small talk for a handover, but does hand over when it insists', async () => {
+    const p = makePatient(c); const over = gCall('escalate_to_human', { reason: 'human_requested', summary: 'x' })
+    script = [over, gText('I am Asha, the virtual receptionist.')]; expect(await p.say("what's your name")).toContain('Asha'); expect((await p.conversation()).ai_paused).toBe(false)
+    script = [over, over]; await p.say('is the lady from the front desk around'); expect((await p.conversation()).ai_paused).toBe(true)
+  })
+  it('remembers a name given before a time is tapped', async () => {
+    const p = makePatient(c); const day = nextWorkday(5)
+    script = [gCall('get_available_slots', { service: 'S1', date_from: day, patient_name: 'Nisha Verma' }), gText('Which time suits you?')]; await p.say('hello again its nisha verma, id like to come by for a general check')
+    expect(await p.tapId(p.options().find((o) => o.id.startsWith('slot:'))!.id)).toContain('Patient: Nisha Verma')
+  })
   it('falls back to the built-in engine when the provider is down', async () => {
     const p = makePatient(c); expect(await p.say('skin consultation fee?')).toContain('₹700'); expect(p.last().engine).toBe('builtin'); expect(ai.calls).toHaveLength(2)
   })

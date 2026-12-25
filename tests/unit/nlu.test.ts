@@ -40,6 +40,8 @@ describe('safety detection', () => {
   it.each(['book tomorrow', 'how much is teeth cleaning', 'हर दिन खुला है?', 'is parking available', 'I need a chest checkup'])('not an emergency: %s', (t) => expect(detectEmergency(t)).toBeNull())
   it.each(['which tablet should I take for fever', 'can you prescribe something', 'is this serious?', 'kaun si dawa lu', 'ಯಾವ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳಲಿ'])('medical advice: %s', (t) => expect(asksMedicalAdvice(t)).toBe(true))
   it.each(['should I take an appointment', 'do I need to bring reports', 'book a skin consultation'])('not medical advice: %s', (t) => expect(asksMedicalAdvice(t)).toBe(false))
+  it.each(['are you a real person?', 'Am I talking to a human or a bot', 'is this a real person'])('asks about the assistant: %s', (t) => expect(asksHuman(t)).toBe(false))
+  it.each(['are you there? connect me to a human', 'are you a bot? i want a real person'])('still wants a person: %s', (t) => expect(asksHuman(t)).toBe(true))
   it.each(['I want to talk to a human', 'connect me to the receptionist', 'kisi se baat karni hai', 'ಸಿಬ್ಬಂದಿ ಜೊತೆ ಮಾತನಾಡಬೇಕು'])('wants a person: %s', (t) => expect(asksHuman(t)).toBe(true))
   it('recognises complaints', () => { expect(isComplaint('Very rude staff, I want a refund')).toBe(true); expect(isComplaint('Do you treat acne?')).toBe(false) })
 })
