@@ -29,6 +29,7 @@ describe('AI output guard', () => {
   const facts = 'General Consultation ₹500, 15 min. Teeth ₹1,200. Map: https://maps.example/x. '
   it('hides internal codes and uses WhatsApp formatting', () => {
     expect(tidy('* **General Consultation (S4)** – ₹500\n* Skin Consultation (S5) with Dr. Kavya Shetty (D2)')).toBe('- *General Consultation* – ₹500\n- Skin Consultation with Dr. Kavya Shetty')
+    expect(tidy('- S1 – Chemical Peel – ₹2,500\n- **S2** Teeth\n• S3: Follow-up\nS4 General')).toBe('- Chemical Peel – ₹2,500\n- Teeth\n• Follow-up\nGeneral')
     expect(tidy('Open (Sunday closed), fee ₹500 (incl. tax)')).toBe('Open (Sunday closed), fee ₹500 (incl. tax)')
   })
   it.each(['Your appointment is confirmed!', 'I have booked it for you', 'आपका अपॉइंटमेंट बुक हो गया', 'ನಿಮ್ಮ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬುಕ್ ಆಗಿದೆ', 'appointment book ho gaya'])('blocks false confirmation: %s', (t) => expect(guardReply(t, facts)).toBe('claims_completed_action'))

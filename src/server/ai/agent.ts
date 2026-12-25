@@ -81,7 +81,7 @@ export function guardReply(text: string, evidence: string, checkedSlots = false)
 }
 
 /** WhatsApp formatting, without the internal service and doctor codes the model works with. */
-export const tidy = (text: string) => text.replace(/\s*[([]\s*[SD]\d{1,3}(\s*,\s*[SD]\d{1,3})*\s*[)\]]/g, '').replace(/^(\s*)\*\s+/gm, '$1- ').replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/[ \t]+$/gm, '')
+export const tidy = (text: string) => text.replace(/\*{1,2}[SD]\d{1,3}\*{1,2}\s*[–—:-]?\s*/g, '').replace(/\s*[([]\s*[SD]\d{1,3}(\s*,\s*[SD]\d{1,3})*\s*[)\]]/g, '').replace(/\b[SD]\d{1,3}\s*[–—:-]\s*/g, '').replace(/^([\s*•-]*)[SD]\d{1,3}\.?\s+/gm, '$1').replace(/^(\s*)\*\s+/gm, '$1- ').replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/[ \t]+$/gm, '')
 
 export async function aiReply(provider: Provider, turn: Turn, history: ChatMessage[]): Promise<Reply> {
   const system = systemPrompt(turn)
